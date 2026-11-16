@@ -23,4 +23,16 @@ class CustomIconStoreTest {
         val result = parseCustomizedPackages("/data/oplus/uxicons/choose/com.android.settings.cfg\n")
         assertTrue("com.android.settings" in result)
     }
+
+    @Test
+    fun parseRejectsInvalidOrUnexpectedCfgNames() {
+        val input = """
+            /data/oplus/uxicons/choose/com.good.cfg
+            /data/oplus/uxicons/choose/../escape.cfg
+            /data/oplus/uxicons/choose/1.invalid.cfg
+            /data/oplus/uxicons/choose/not a package.cfg
+        """.trimIndent()
+
+        assertEquals(setOf("com.good"), parseCustomizedPackages(input))
+    }
 }

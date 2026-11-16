@@ -1,5 +1,6 @@
 package com.opiconchanger.utils
 
+import com.opiconchanger.model.IconRequest
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -11,6 +12,7 @@ object CustomIconStore {
         val result = if (files != null) {
             files.filter { it.isFile && it.name.endsWith(".cfg") }
                 .map { it.name.removeSuffix(".cfg") }
+                .filter(IconRequest::isValidPackageName)
                 .toSet()
         } else {
             suListCfgPackages()
@@ -33,5 +35,7 @@ internal fun parseCustomizedPackages(lines: String): Set<String> =
     lines.lineSequence()
         .map { it.trim() }
         .filter { it.isNotBlank() }
+        .filter { path -> path.split('/').none { it == ".." } }
         .map { it.substringAfterLast('/').removeSuffix(".cfg") }
+        .filter(IconRequest::isValidPackageName)
         .toSet()

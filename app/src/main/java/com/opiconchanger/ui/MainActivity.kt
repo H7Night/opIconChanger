@@ -41,13 +41,15 @@ import android.widget.Toast
 import com.google.android.material.button.MaterialButton
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.opiconchanger.MainHook
 import com.opiconchanger.R
 import com.opiconchanger.iconpack.IconPackParser
 import com.opiconchanger.model.IconRequest
-import kotlinx.coroutines.CoroutineScope
+import com.opiconchanger.model.IconAction
+import com.opiconchanger.model.RequestAction
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -200,7 +202,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun detectLauncher() {
-        CoroutineScope(Dispatchers.IO).launch {
+        lifecycleScope.launch(Dispatchers.IO) {
             val launcher = try {
                 val intent = Intent(Intent.ACTION_MAIN).apply { addCategory(Intent.CATEGORY_HOME) }
                 val resolveInfo = packageManager.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY)
@@ -243,7 +245,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun loadTemplates() {
-        CoroutineScope(Dispatchers.IO).launch {
+        lifecycleScope.launch(Dispatchers.IO) {
             val list = TemplateStore.list(this@MainActivity)
             withContext(Dispatchers.Main) {
                 val adapter = templateAdapter
@@ -316,7 +318,7 @@ class MainActivity : AppCompatActivity() {
             Toast.makeText(this, R.string.template_no_entries, Toast.LENGTH_SHORT).show()
             return
         }
-        CoroutineScope(Dispatchers.IO).launch {
+        lifecycleScope.launch(Dispatchers.IO) {
             val configs = IconConfigStore.readConfigs(pkgs)
             val entries = pkgs.mapNotNull { p ->
                 configs[p]?.let { TemplateEntry(p, it.iconPackPkg, it.drawableResName) }
@@ -361,7 +363,7 @@ class MainActivity : AppCompatActivity() {
             getString(R.string.restore_confirm_title),
             getString(R.string.restore_confirm_message)
         ) {
-            CoroutineScope(Dispatchers.IO).launch {
+            lifecycleScope.launch(Dispatchers.IO) {
                 val pkgs = CustomIconStore.customizedPackageSet().toList()
                 if (pkgs.isEmpty()) {
                     withContext(Dispatchers.Main) {
@@ -370,8 +372,13 @@ class MainActivity : AppCompatActivity() {
                     return@launch
                 }
                 var done = 0
-                for (p in pkgs) if (IconApplier.deleteIcon(applicationContext, p)) done++
-                IconRequestWriter.send(applicationContext, IconRequest.restore(pkgs))
+                val directFailed = mutableListOf<IconAction>()
+                for (p in pkgs) {
+                    if (IconApplier.deleteIcon(applicationContext, p)) done++
+                    else directFailed += IconAction(p)
+                }
+                IconRequestWriter.fallbackRequest(RequestAction.RESTORE, directFailed)
+                    ?.let { IconRequestWriter.send(applicationContext, it) }
                 withContext(Dispatchers.Main) {
                     Toast.makeText(
                         this@MainActivity,
@@ -388,7 +395,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun loadIconPacks() {
-        CoroutineScope(Dispatchers.IO).launch {
+        lifecycleScope.launch(Dispatchers.IO) {
             try {
                 val parser = IconPackParser(applicationContext)
                 iconPackParser = parser
@@ -418,7 +425,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun updateIconCount(pack: String) {
-        CoroutineScope(Dispatchers.IO).launch {
+        lifecycleScope.launch(Dispatchers.IO) {
             try {
                 val parser = iconPackParser ?: IconPackParser(applicationContext)
                 val count = parser.loadIconPack(pack).map { it.drawableName }.distinct().size
@@ -430,7 +437,7 @@ class MainActivity : AppCompatActivity() {
     private fun getSelectedIconPack() = spinnerIconPack.selectedItem?.toString() ?: DEFAULT_ICON_PACK
 
     private fun loadApps() {
-        CoroutineScope(Dispatchers.IO).launch {
+        lifecycleScope.launch(Dispatchers.IO) {
             allApps = queryInstalledApps()
             withContext(Dispatchers.Main) {
                 appAdapter = AppAdapter(allApps) { onAppClicked(it) }
@@ -502,7 +509,7 @@ class MainActivity : AppCompatActivity() {
         }
 
     private fun reloadAdaptedSet(pack: String) {
-        CoroutineScope(Dispatchers.IO).launch {
+        lifecycleScope.launch(Dispatchers.IO) {
             val parser = iconPackParser ?: IconPackParser(applicationContext)
             adaptedSet = parser.adaptedPackageSet(pack)
             withContext(Dispatchers.Main) { filterApps(etSearch.text?.toString() ?: "") }
@@ -510,12 +517,12 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun reloadCustomizedSet(retries: Int = 0) {
-        CoroutineScope(Dispatchers.IO).launch {
+        lifecycleScope.launch(Dispatchers.IO) {
             customizedSet = CustomIconStore.customizedPackageSet()
             withContext(Dispatchers.Main) { filterApps(etSearch.text?.toString() ?: "") }
         }
         if (retries > 0) {
-            CoroutineScope(Dispatchers.Default).launch {
+            lifecycleScope.launch(Dispatchers.Default) {
                 kotlinx.coroutines.delay(800)
                 reloadCustomizedSet(retries - 1)
             }
@@ -538,7 +545,7 @@ class MainActivity : AppCompatActivity() {
         val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
         clipboard.setPrimaryClip(ClipData.newPlainText("icon", drawable))
 
-        CoroutineScope(Dispatchers.IO).launch {
+        lifecycleScope.launch(Dispatchers.IO) {
             LogUtils.i("═══ 写入请求: ${app.label} → $drawable ═══")
 
             val request = IconRequest.apply(app.pkg, pack, drawable)
@@ -572,7 +579,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun loadLogs() {
         tvLog.text = "正在加载日志…"
-        CoroutineScope(Dispatchers.IO).launch {
+        lifecycleScope.launch(Dispatchers.IO) {
             val sb = StringBuilder()
 
             // 桌面检测
@@ -635,7 +642,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun restartLauncher() {
         tvLog.text = "正在重启桌面…"
-        CoroutineScope(Dispatchers.IO).launch {
+        lifecycleScope.launch(Dispatchers.IO) {
             RestartUtils.restartLauncher(this@MainActivity)
             withContext(Dispatchers.Main) {
                 Toast.makeText(this@MainActivity, "桌面已重启", Toast.LENGTH_SHORT).show()
@@ -646,7 +653,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun clearLogs() {
         tvLog.text = "正在清空…"
-        CoroutineScope(Dispatchers.IO).launch {
+        lifecycleScope.launch(Dispatchers.IO) {
             RootExec.exec("rm -f ${RootExec.shQuote(IconPaths.DIAG_FILE)}")
             withContext(Dispatchers.Main) {
                 Toast.makeText(this@MainActivity, "日志已清空", Toast.LENGTH_SHORT).show()

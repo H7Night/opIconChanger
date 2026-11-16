@@ -18,6 +18,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.xmlpull.v1.XmlPullParser
 
+private val NON_ALPHANUMERIC = Regex("[^a-z0-9]")
+
+internal fun normalizeSearchText(value: String): String =
+    value.lowercase().replace(NON_ALPHANUMERIC, "")
+
 /**
  * Icon Pack 解析引擎 — 参考 GlobalIconPack 的 ResourceOwner 实现
  */
@@ -145,7 +150,7 @@ class IconPackParser(private val context: Context) {
             if (query.isBlank()) return@withContext entries.map { it.toIconEntry(iconPackPackage) }
             val tokens = query.lowercase().split(Regex("[\\s_\\-.]+")).filter { it.isNotBlank() }
             entries.filter { e ->
-                val drawable = e.drawableName.lowercase().replace(Regex("[^a-z0-9]"), "")
+                val drawable = normalizeSearchText(e.drawableName)
                 val label = e.appLabel.lowercase()
                 val pkg = e.packageName.lowercase()
                 tokens.all { t ->

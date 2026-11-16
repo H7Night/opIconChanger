@@ -23,6 +23,7 @@ object IconPaths {
      * App 直接写入（文件属主 = App UID），Launcher Hook 校验属主后处理并删除。
      */
     const val REQUEST_FILE = "$UX_ICON_DIR/opicon_request.json"
+    const val REQUEST_QUEUE_PREFIX = "opicon_request_"
 
     /**
      * 跨进程请求文件 — 兜底路径：/data/local/tmp（仅 shell/root 可写，Launcher 可读）。

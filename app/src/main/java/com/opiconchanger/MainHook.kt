@@ -27,7 +27,6 @@ object MainHook : IYukiHookXposedInit {
 
     const val LAUNCHER_PACKAGE = IconPaths.LAUNCHER_PACKAGE
 
-    private const val MAX_REQUEST_BYTES = 256 * 1024
     private val hookDiagFile = File(IconPaths.DIAG_FILE)
 
     // 串行处理请求：单个 worker 线程，避免并发重复处理同一请求文件
@@ -134,7 +133,7 @@ object MainHook : IYukiHookXposedInit {
      */
     private fun processPendingRequest(context: Context) {
         val file = locateOwnRequestFile(context) ?: return
-        if (file.length() > MAX_REQUEST_BYTES) {
+        if (file.length() > IconRequest.MAX_REQUEST_BYTES) {
             diag("⚠️ 请求文件超限(${file.length()}B)，忽略并删除")
             file.delete()
             return
@@ -173,6 +172,7 @@ object MainHook : IYukiHookXposedInit {
                 Log.e("opIconChanger", "processPendingRequest 异常", e)
             } finally {
                 file.delete()
+                processPendingRequest(context)
             }
         }
     }
@@ -259,6 +259,12 @@ object MainHook : IYukiHookXposedInit {
             primary.delete()
             return null
         }
+        File(IconPaths.UX_ICON_DIR).listFiles()
+            ?.asSequence()
+            ?.filter { it.isFile && it.name.startsWith(IconPaths.REQUEST_QUEUE_PREFIX) && it.name.endsWith(".json") }
+            ?.sortedBy { it.name }
+            ?.firstOrNull { appUid != null && it.ownerUid() == appUid }
+            ?.let { return it }
         val fallback = File(IconPaths.REQUEST_FILE_ROOT)
         if (fallback.exists()) return fallback
         return null

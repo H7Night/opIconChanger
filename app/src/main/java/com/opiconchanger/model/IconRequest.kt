@@ -3,6 +3,7 @@ package com.opiconchanger.model
 import com.opiconchanger.utils.IconPaths
 import org.json.JSONArray
 import org.json.JSONObject
+import kotlin.text.Charsets
 
 enum class RequestAction { APPLY, RESTORE }
 
@@ -23,6 +24,7 @@ data class IconRequest(
         private const val MAX_RESOURCE_LEN = 128
 
         const val MAX_ITEMS = 500
+        const val MAX_REQUEST_BYTES = 8 * 1024
 
         const val REQUEST_FILE = IconPaths.REQUEST_FILE
         const val REQUEST_FILE_ROOT = IconPaths.REQUEST_FILE_ROOT
@@ -32,6 +34,9 @@ data class IconRequest(
 
         fun isValidResourceName(name: String): Boolean =
             name.isNotEmpty() && name.length <= MAX_RESOURCE_LEN && RESOURCE_RE.matches(name)
+
+        fun isRequestPayloadWithinLimit(payload: String): Boolean =
+            payload.toByteArray(Charsets.UTF_8).size <= MAX_REQUEST_BYTES
 
         fun apply(targetPkg: String, iconPackPkg: String, drawableResName: String): IconRequest =
             IconRequest(RequestAction.APPLY, listOf(IconAction(targetPkg, iconPackPkg, drawableResName)))
