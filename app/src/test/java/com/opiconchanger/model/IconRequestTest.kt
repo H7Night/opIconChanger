@@ -92,4 +92,20 @@ class IconRequestTest {
         assertFalse(IconRequest.fromJson("""{"action":"restore","items":[{"targetPkg":"../evil"}]}""") != null)
         assertFalse(IconRequest.fromJson("not json") != null)
     }
+
+    @Test
+    fun requestPayloadLimitUsesUtf8BytesAndRejectsOversizeContent() {
+        assertTrue(IconRequest.isRequestPayloadWithinLimit("a".repeat(IconRequest.MAX_REQUEST_BYTES)))
+        assertFalse(IconRequest.isRequestPayloadWithinLimit("a".repeat(IconRequest.MAX_REQUEST_BYTES + 1)))
+        assertFalse(IconRequest.isRequestPayloadWithinLimit("中".repeat(IconRequest.MAX_REQUEST_BYTES / 2)))
+    }
+
+    @Test
+    fun acceptsMoreThanFortyItemsWhenRequestIsWithinByteLimit() {
+        val items = (1..41).map { IconAction("com.app$it") }
+        val request = IconRequest(RequestAction.RESTORE, items)
+
+        assertTrue(IconRequest.isRequestPayloadWithinLimit(request.toJson()))
+        assertEquals(request, IconRequest.fromJson(request.toJson()))
+    }
 }

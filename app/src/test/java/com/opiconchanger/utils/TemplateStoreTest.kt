@@ -45,6 +45,17 @@ class TemplateStoreTest {
     }
 
     @Test
+    fun decodeSkipsEntriesThatCannotBecomeSafeIconRequests() {
+        val json = """{"version":1,"templates":[{"id":"x","name":"n","createdAt":1,"entries":[
+            {"pkg":"../target","iconPackPkg":"com.pack","drawableResName":"ic_ok"},
+            {"pkg":"com.target","iconPackPkg":"../pack","drawableResName":"ic_ok"},
+            {"pkg":"com.target","iconPackPkg":"com.pack","drawableResName":"../icon"}
+        ]}]}"""
+
+        assertTrue(TemplateStore.decode(json).single().entries.isEmpty())
+    }
+
+    @Test
     fun isValidTemplateNameRejectsBlank() {
         assertFalse(TemplateStore.isValidTemplateName(""))
         assertFalse(TemplateStore.isValidTemplateName("   "))
