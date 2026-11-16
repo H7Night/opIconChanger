@@ -24,6 +24,11 @@ object TemplateStore {
 
     internal fun isValidTemplateName(name: String): Boolean = name.trim().isNotEmpty()
 
+    internal fun isValidTemplateEntry(entry: TemplateEntry): Boolean =
+        IconRequest.isValidPackageName(entry.pkg) &&
+            IconRequest.isValidPackageName(entry.iconPackPkg) &&
+            IconRequest.isValidResourceName(entry.drawableResName)
+
     private fun writeAll(context: Context, items: List<IconTemplate>) {
         val target = file(context)
         val tmp = File(target.parentFile, "$FILE_NAME.tmp")
@@ -41,6 +46,8 @@ object TemplateStore {
         if (!isValidTemplateName(name)) throw IllegalArgumentException("template name must not be blank")
         if (entries.size > IconRequest.MAX_ITEMS)
             throw IllegalArgumentException("template entries exceed ${IconRequest.MAX_ITEMS}")
+        if (entries.any { !isValidTemplateEntry(it) })
+            throw IllegalArgumentException("template entries contain invalid icon references")
         val template = IconTemplate(
             id = UUID.randomUUID().toString(),
             name = name.trim(),
@@ -102,9 +109,11 @@ object TemplateStore {
             val arr = o.optJSONArray("entries") ?: JSONArray()
             val entries = (0 until arr.length()).mapNotNull { j ->
                 val e = arr.optJSONObject(j) ?: return@mapNotNull null
-                val pkg = e.optString("pkg", "")
-                if (pkg.isBlank()) return@mapNotNull null
-                TemplateEntry(pkg, e.optString("iconPackPkg", ""), e.optString("drawableResName", ""))
+                TemplateEntry(
+                    e.optString("pkg", ""),
+                    e.optString("iconPackPkg", ""),
+                    e.optString("drawableResName", "")
+                ).takeIf(::isValidTemplateEntry)
             }
             IconTemplate(id, name, o.optLong("createdAt", 0L), entries)
         }

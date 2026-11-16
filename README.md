@@ -50,7 +50,7 @@ opIconChanger/
 │           └── values/                    # colors / themes / strings / arrays(xposed_scope)
 ├── scripts/                               # 构建 / 安装脚本
 ├── analyze/                               # 反编译产物（OplusLauncher / Lawnicons 源码）
-└── keystore/debug.jks                     # release 签名
+└── keystore/                              # 本地密钥（不纳入版本控制）
 ```
 
 ## 构建
@@ -58,9 +58,11 @@ opIconChanger/
 ### 方式 1：直接 Gradle
 
 ```bash
-./gradlew.bat assembleDebug        # debug（无 minify，快）
-./gradlew.bat assembleRelease      # release（用 keystore/debug.jks 签名）
-# 输出: app/build/outputs/apk/debug/app-debug.apk 或 .../release/app-release.apk
+./gradlew.bat assembleDebug        # debug（无 minify，本地开发用）
+# 输出: app/build/outputs/apk/debug/app-debug.apk
+
+# release 仅在 GitHub Actions 中构建并签名；本地如需构建，须显式提供
+# RELEASE_KEYSTORE_FILE / RELEASE_KEYSTORE_PASS / RELEASE_KEYSTORE_ALIAS。
 ```
 
 ### 方式 2：scripts/ 脚本（推荐）
@@ -69,13 +71,13 @@ opIconChanger/
 
 | 脚本 | 平台 | 作用 |
 |------|------|------|
-| `scripts/build.sh` / `.bat` / `.ps1` | bash / cmd / PowerShell | 构建 release APK |
+| `scripts/build.sh` / `.bat` / `.ps1` | bash / cmd / PowerShell | 构建 debug APK |
 | `scripts/buildDebugApk.sh` / `.ps1` | bash / PowerShell | 构建 debug APK（调试用） |
-| `scripts/buildAndInstall.sh` / `.ps1` | bash / PowerShell | 构建 release 并 `adb install -r` 安装 |
+| `scripts/buildAndInstall.sh` / `.ps1` | bash / PowerShell | 构建 debug 并 `adb install -r` 安装 |
 
 ```bash
 bash scripts/buildDebugApk.sh       # 快速构建 debug
-powershell -File scripts/build.ps1  # Windows 下构建 release
+powershell -File scripts/build.ps1  # Windows 下构建 debug
 ```
 
 ## 安装

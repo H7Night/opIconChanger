@@ -17,6 +17,7 @@ import com.opiconchanger.R
 import com.opiconchanger.iconpack.IconPackParser
 import com.opiconchanger.model.IconEntry
 import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
 class IconPickerActivity : AppCompatActivity() {
@@ -48,7 +49,7 @@ class IconPickerActivity : AppCompatActivity() {
 
         val recyclerView = findViewById<RecyclerView>(R.id.recyclerView)
         recyclerView.layoutManager = GridLayoutManager(this, adaptiveSpanCount())
-        adapter = IconAdapter(parser) { entry -> onIconSelected(entry) }
+        adapter = IconAdapter(parser, lifecycleScope) { entry -> onIconSelected(entry) }
         recyclerView.adapter = adapter
 
         etSearch = findViewById(R.id.etSearch)
@@ -123,6 +124,7 @@ class IconPickerActivity : AppCompatActivity() {
 
 class IconAdapter(
     private val parser: IconPackParser,
+    private val scope: CoroutineScope,
     private val onItemClick: (IconEntry) -> Unit
 ) : RecyclerView.Adapter<IconAdapter.VH>() {
 
@@ -145,7 +147,7 @@ class IconAdapter(
             iv.setImageResource(android.R.drawable.ic_menu_gallery)
             iv.setAlpha(0.35f)
             cancelLoad()
-            loadJob = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Main).launch {
+            loadJob = scope.launch {
                 val bmp = parser.loadIconBitmap(e.iconPackPackage, e.drawableName)
                 if (bmp != null) { iv.setImageBitmap(bmp); iv.setAlpha(1f) }
             }

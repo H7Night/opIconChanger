@@ -21,6 +21,8 @@ import com.google.android.material.button.MaterialButton
 import com.opiconchanger.R
 import com.opiconchanger.iconpack.IconPackParser
 import com.opiconchanger.model.IconRequest
+import com.opiconchanger.model.IconAction
+import com.opiconchanger.model.RequestAction
 import com.opiconchanger.utils.IconApplier
 import com.opiconchanger.utils.IconRequestWriter
 import com.opiconchanger.utils.RestartUtils
@@ -145,15 +147,11 @@ class TemplateDetailActivity : AppCompatActivity() {
                 val directFailed = chosen.filterNot {
                     IconApplier.applyIcon(applicationContext, it.pkg, it.iconPackPkg, it.drawableResName)
                 }
-                val request = IconRequest(
-                    com.opiconchanger.model.RequestAction.APPLY,
-                    chosen.map {
-                        com.opiconchanger.model.IconAction(it.pkg, it.iconPackPkg, it.drawableResName)
-                    }
+                val request = IconRequestWriter.fallbackRequest(
+                    RequestAction.APPLY,
+                    directFailed.map { IconAction(it.pkg, it.iconPackPkg, it.drawableResName) }
                 )
-                val sent = if (request.items.isNotEmpty()) {
-                    IconRequestWriter.send(applicationContext, request)
-                } else false
+                val sent = request?.let { IconRequestWriter.send(applicationContext, it) } ?: true
                 skip = if (sent) 0 else directFailed.size
                 ok = chosen.size - skip
             } finally {
@@ -271,7 +269,7 @@ class TemplateDetailActivity : AppCompatActivity() {
                 }
                 cancelLoad()
                 iv.setImageDrawable(row.appIcon)
-                loadJob = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Main).launch {
+                loadJob = lifecycleScope.launch {
                     val bmp = iconParser.loadIconBitmap(row.entry.iconPackPkg, row.entry.drawableResName)
                     if (bmp != null) iv.setImageBitmap(bmp) else iv.setImageDrawable(row.appIcon)
                 }
