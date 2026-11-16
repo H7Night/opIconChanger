@@ -21,6 +21,7 @@ Thumbs.db
 reasonix.toml
 AGENTS.md
 .superpowers/
+.worktrees/
 
 # Local personal environment (not uploaded to repo)
 docs/
